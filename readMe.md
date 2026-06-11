@@ -9,12 +9,16 @@ Before you begin, please make sure to **replace the API keys** in your `.env` fi
 
 - Get your Anthropic API key from: [Anthropic Console](https://console.anthropic.com/dashboard)
 - Get your Daytona API key from: [Daytona Dashboard](https://www.daytona.io/)
+- Get your Gemini API key from: [Google AI Studio](https://aistudio.google.com/)
+- Get your OpenRouter API key from: [OpenRouter](https://openrouter.ai/)
 
 Add these keys to your `.env` file as follows:
 
 ``` .env
 ANTHROPIC_API_KEY=your_anthropic_api_key
 DAYTONA_API_KEY=your_daytona_api_key
+GEMINI_API_KEY=your_gemini_api_key
+OPENROUTER_API_KEY=your_openrouter_api_key
 ```
 
 ## Install & Run
