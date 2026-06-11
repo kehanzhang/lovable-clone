@@ -15,10 +15,13 @@ interface Message {
   sandboxId?: string;
 }
 
-export default function GeneratePage() {
+import { Suspense } from "react";
+
+function GeneratePageContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const prompt = searchParams.get("prompt") || "";
+  const model = searchParams.get("model") || "claude";
   
   const [messages, setMessages] = useState<Message[]>([]);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
@@ -59,7 +62,7 @@ export default function GeneratePage() {
         headers: {
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ prompt }),
+        body: JSON.stringify({ prompt, model }),
       });
 
       if (!response.ok) {
@@ -153,7 +156,16 @@ export default function GeneratePage() {
         <div className="w-[30%] flex flex-col border-r border-gray-800">
           {/* Header */}
           <div className="p-4 border-b border-gray-800">
-            <h2 className="text-white font-semibold">Lovable</h2>
+            <h2 className="text-white font-semibold flex items-center gap-2">
+              Lovable
+              <span className={`text-xs px-2 py-0.5 rounded-full border ${
+                model === 'claude' ? 'border-purple-500 text-purple-400 bg-purple-500/10' :
+                model === 'gemini' ? 'border-blue-500 text-blue-400 bg-blue-500/10' :
+                'border-green-500 text-green-400 bg-green-500/10'
+              }`}>
+                {model}
+              </span>
+            </h2>
             <p className="text-gray-400 text-sm mt-1 break-words">{prompt}</p>
           </div>
           
@@ -256,5 +268,13 @@ export default function GeneratePage() {
         </div>
       </div>
     </main>
+  );
+}
+
+export default function GeneratePage() {
+  return (
+    <Suspense fallback={<div className="h-screen bg-black flex items-center justify-center"><div className="text-white">Loading...</div></div>}>
+      <GeneratePageContent />
+    </Suspense>
   );
 }

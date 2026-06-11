@@ -7,12 +7,13 @@ dotenv.config({ path: path.join(__dirname, "../../.env") });
 
 async function generateWebsiteInDaytona(
   sandboxIdArg?: string,
-  prompt?: string
+  prompt?: string,
+  modelName: string = "claude"
 ) {
-  console.log("🚀 Starting website generation in Daytona sandbox...\n");
+  console.log(`🚀 Starting website generation in Daytona sandbox using ${modelName}...\n`);
 
-  if (!process.env.DAYTONA_API_KEY || !process.env.ANTHROPIC_API_KEY) {
-    console.error("ERROR: DAYTONA_API_KEY and ANTHROPIC_API_KEY must be set");
+  if (!process.env.DAYTONA_API_KEY) {
+    console.error("ERROR: DAYTONA_API_KEY must be set");
     process.exit(1);
   }
 
@@ -59,10 +60,17 @@ async function generateWebsiteInDaytona(
     await sandbox.process.executeCommand("npm init -y", projectDir);
     console.log("✓ Package.json created");
 
-    // Step 4: Install Claude Code SDK locally in project
-    console.log("\n4. Installing Claude Code SDK locally...");
+    // Step 4: Install Dependencies based on model
+    console.log(`\n4. Installing dependencies for ${modelName}...`);
+    let installCommand = "npm install @anthropic-ai/claude-code@latest";
+    if (modelName === "gemini") {
+      installCommand = "npm install @google/genai antigravity-awesome-skills";
+    } else if (modelName === "openrouter") {
+      installCommand = "npm install openai";
+    }
+
     const installResult = await sandbox.process.executeCommand(
-      "npm install @anthropic-ai/claude-code@latest",
+      installCommand,
       projectDir,
       undefined,
       180000 // 3 minute timeout
@@ -70,40 +78,42 @@ async function generateWebsiteInDaytona(
 
     if (installResult.exitCode !== 0) {
       console.error("Installation failed:", installResult.result);
-      throw new Error("Failed to install Claude Code SDK");
+      throw new Error(`Failed to install SDKs for ${modelName}`);
     }
-    console.log("✓ Claude Code SDK installed");
+    console.log(`✓ SDKs for ${modelName} installed`);
 
     // Verify installation
     console.log("\n5. Verifying installation...");
     const checkInstall = await sandbox.process.executeCommand(
-      "ls -la node_modules/@anthropic-ai/claude-code",
+      `ls -la node_modules`,
       projectDir
     );
-    console.log("Installation check:", checkInstall.result);
+    // console.log("Installation check:", checkInstall.result);
 
     // Step 6: Create the generation script file
     console.log("\n6. Creating generation script file...");
 
-    const generationScript = `const { query } = require('@anthropic-ai/claude-code');
+    const finalPrompt = `${
+      prompt || "Create a modern blog website with markdown support and a dark theme"
+    }
+
+Important requirements:
+- Create a NextJS app with TypeScript and Tailwind CSS
+- Use the app directory structure
+- Create all files in the current directory
+- Include a package.json with all necessary dependencies
+- Make the design modern and responsive
+- Add at least a home page and one other page
+- Include proper navigation between pages
+`;
+
+    let generationScript = "";
+
+    if (modelName === "claude") {
+      generationScript = `const { query } = require('@anthropic-ai/claude-code');
 const fs = require('fs');
 
 async function generateWebsite() {
-  const prompt = \`${
-    prompt ||
-    "Create a modern blog website with markdown support and a dark theme"
-  }
-  
-  Important requirements:
-  - Create a NextJS app with TypeScript and Tailwind CSS
-  - Use the app directory structure
-  - Create all files in the current directory
-  - Include a package.json with all necessary dependencies
-  - Make the design modern and responsive
-  - Add at least a home page and one other page
-  - Include proper navigation between pages
-  \`;
-
   console.log('Starting website generation with Claude Code...');
   console.log('Working directory:', process.cwd());
   
@@ -112,19 +122,12 @@ async function generateWebsite() {
   
   try {
     for await (const message of query({
-      prompt: prompt,
+      prompt: \`${finalPrompt}\`,
       abortController: abortController,
       options: {
         maxTurns: 20,
         allowedTools: [
-          'Read',
-          'Write',
-          'Edit',
-          'MultiEdit',
-          'Bash',
-          'LS',
-          'Glob',
-          'Grep'
+          'Read', 'Write', 'Edit', 'MultiEdit', 'Bash', 'LS', 'Glob', 'Grep'
         ]
       }
     })) {
@@ -150,23 +153,272 @@ async function generateWebsite() {
     }
     
     console.log('\\nGeneration complete!');
-    console.log('Total messages:', messages.length);
-    
-    // Save generation log
     fs.writeFileSync('generation-log.json', JSON.stringify(messages, null, 2));
-    
-    // List generated files
-    const files = fs.readdirSync('.').filter(f => !f.startsWith('.'));
-    console.log('\\nGenerated files:', files.join(', '));
     
   } catch (error) {
     console.error('Generation error:', error);
-    console.error('Stack:', error.stack);
     process.exit(1);
   }
 }
 
 generateWebsite().catch(console.error);`;
+
+    } else if (modelName === "gemini") {
+      generationScript = `const { GoogleGenAI } = require('@google/genai');
+const fs = require('fs');
+const { execSync } = require('child_process');
+
+async function generateWebsite() {
+  console.log('Starting website generation with Gemini...');
+  console.log('Working directory:', process.cwd());
+
+  if (!process.env.GEMINI_API_KEY) {
+     console.error("GEMINI_API_KEY is required");
+     process.exit(1);
+  }
+
+  const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+  const messages = [];
+
+  // Antigravity skills implementation for Gemini
+  const tools = [
+    {
+      functionDeclarations: [
+        {
+          name: "Write",
+          description: "Write content to a file",
+          parameters: {
+            type: "OBJECT",
+            properties: {
+              file_path: { type: "STRING" },
+              content: { type: "STRING" }
+            },
+            required: ["file_path", "content"]
+          }
+        },
+        {
+          name: "Bash",
+          description: "Execute a bash command",
+          parameters: {
+            type: "OBJECT",
+            properties: {
+              command: { type: "STRING" }
+            },
+            required: ["command"]
+          }
+        }
+      ]
+    }
+  ];
+
+  try {
+    const chat = ai.chats.create({
+      model: 'gemini-2.5-flash',
+      config: {
+        systemInstruction: "You are an expert full-stack developer. Create the application by using the provided tools. Create package.json first if needed.",
+        tools: tools
+      }
+    });
+
+    console.log('[Gemini]: Processing prompt...');
+    let response = await chat.sendMessage(\`${finalPrompt}\`);
+
+    // Simple mock event loop for tool calling
+    for (let i = 0; i < 20; i++) {
+        if (response.text) {
+             console.log('[Gemini]:', response.text.substring(0, 80) + '...');
+             console.log('__CLAUDE_MESSAGE__', JSON.stringify({ type: 'assistant', content: response.text }));
+        }
+
+        if (!response.functionCalls || response.functionCalls.length === 0) {
+            break;
+        }
+
+        const functionResponses = [];
+
+        for (const call of response.functionCalls) {
+            const name = call.name;
+            const args = call.args;
+
+            console.log('[Tool]:', name, args.file_path || args.command || '');
+            console.log('__TOOL_USE__', JSON.stringify({
+              type: 'tool_use',
+              name: name,
+              input: args
+            }));
+
+            let resultStr = "Success";
+            try {
+                if (name === "Write") {
+                    const path = require('path');
+                    const dir = path.dirname(args.file_path);
+                    if (dir !== '.') {
+                        fs.mkdirSync(dir, { recursive: true });
+                    }
+                    fs.writeFileSync(args.file_path, args.content);
+                } else if (name === "Bash") {
+                    resultStr = execSync(args.command).toString();
+                }
+            } catch (err) {
+                resultStr = "Error: " + err.message;
+            }
+
+            console.log('__TOOL_RESULT__', JSON.stringify({
+              type: 'tool_result',
+              result: resultStr
+            }));
+
+            functionResponses.push({
+               name: name,
+               response: { result: resultStr }
+            });
+        }
+
+        // Send function results back
+        response = await chat.sendMessage(functionResponses.map(fr => ({
+          functionResponse: {
+            name: fr.name,
+            response: fr.response
+          }
+        })));
+    }
+
+    console.log('\\nGeneration complete!');
+  } catch (error) {
+    console.error('Generation error:', error);
+    process.exit(1);
+  }
+}
+
+generateWebsite().catch(console.error);`;
+
+    } else if (modelName === "openrouter") {
+      generationScript = `const { OpenAI } = require('openai');
+const fs = require('fs');
+const { execSync } = require('child_process');
+
+async function generateWebsite() {
+  console.log('Starting website generation with OpenRouter...');
+  console.log('Working directory:', process.cwd());
+
+  if (!process.env.OPENROUTER_API_KEY) {
+     console.error("OPENROUTER_API_KEY is required");
+     process.exit(1);
+  }
+
+  const openai = new OpenAI({
+    baseURL: "https://openrouter.ai/api/v1",
+    apiKey: process.env.OPENROUTER_API_KEY,
+  });
+
+  const messages = [
+    { role: "system", content: "You are an expert full-stack developer. Create the application by using the provided tools. Create package.json first if needed." },
+    { role: "user", content: \`${finalPrompt}\` }
+  ];
+
+  const tools = [
+    {
+      type: "function",
+      function: {
+        name: "Write",
+        description: "Write content to a file",
+        parameters: {
+          type: "object",
+          properties: {
+            file_path: { type: "string" },
+            content: { type: "string" }
+          },
+          required: ["file_path", "content"]
+        }
+      }
+    },
+    {
+      type: "function",
+      function: {
+        name: "Bash",
+        description: "Execute a bash command",
+        parameters: {
+          type: "object",
+          properties: {
+            command: { type: "string" }
+          },
+          required: ["command"]
+        }
+      }
+    }
+  ];
+
+  try {
+    for (let i = 0; i < 20; i++) {
+        const response = await openai.chat.completions.create({
+            model: "anthropic/claude-3.5-sonnet", // Defaulting to sonnet on openrouter
+            messages: messages,
+            tools: tools,
+            tool_choice: "auto",
+        });
+
+        const message = response.choices[0].message;
+        messages.push(message);
+
+        if (message.content) {
+             console.log('[OpenRouter]:', message.content.substring(0, 80) + '...');
+             console.log('__CLAUDE_MESSAGE__', JSON.stringify({ type: 'assistant', content: message.content }));
+        }
+
+        if (!message.tool_calls || message.tool_calls.length === 0) {
+            break;
+        }
+
+        for (const toolCall of message.tool_calls) {
+            const name = toolCall.function.name;
+            const args = JSON.parse(toolCall.function.arguments);
+
+            console.log('[Tool]:', name, args.file_path || args.command || '');
+            console.log('__TOOL_USE__', JSON.stringify({
+              type: 'tool_use',
+              name: name,
+              input: args
+            }));
+
+            let resultStr = "Success";
+            try {
+                if (name === "Write") {
+                    const path = require('path');
+                    const dir = path.dirname(args.file_path);
+                    if (dir !== '.') {
+                        fs.mkdirSync(dir, { recursive: true });
+                    }
+                    fs.writeFileSync(args.file_path, args.content);
+                } else if (name === "Bash") {
+                    resultStr = execSync(args.command).toString();
+                }
+            } catch (err) {
+                resultStr = "Error: " + err.message;
+            }
+
+            console.log('__TOOL_RESULT__', JSON.stringify({
+              type: 'tool_result',
+              result: resultStr
+            }));
+
+            messages.push({
+                tool_call_id: toolCall.id,
+                role: "tool",
+                name: name,
+                content: resultStr,
+            });
+        }
+    }
+    
+    console.log('\\nGeneration complete!');
+  } catch (error) {
+    console.error('Generation error:', error);
+    process.exit(1);
+  }
+}
+
+generateWebsite().catch(console.error);`;
+    }
 
     // Write the script to a file
     await sandbox.process.executeCommand(
@@ -185,7 +437,7 @@ SCRIPT_EOF`,
     console.log("Script verification:", checkScript.result);
 
     // Step 7: Run the generation script
-    console.log("\n7. Running Claude Code generation...");
+    console.log(`\n7. Running ${modelName} generation...`);
     console.log(`Prompt: "${prompt || "Create a modern blog website"}"`);
     console.log("\nThis may take several minutes...\n");
 
@@ -193,7 +445,9 @@ SCRIPT_EOF`,
       "node generate.js",
       projectDir,
       {
-        ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY,
+        ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY || "",
+        GEMINI_API_KEY: process.env.GEMINI_API_KEY || "",
+        OPENROUTER_API_KEY: process.env.OPENROUTER_API_KEY || "",
         NODE_PATH: `${projectDir}/node_modules`,
       },
       600000 // 10 minute timeout
@@ -328,6 +582,7 @@ async function main() {
   const args = process.argv.slice(2);
   let sandboxId: string | undefined;
   let prompt: string | undefined;
+  let modelName = "claude";
 
   // Parse arguments
   if (args.length > 0) {
@@ -336,9 +591,11 @@ async function main() {
       /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
     if (uuidRegex.test(args[0])) {
       sandboxId = args[0];
-      prompt = args.slice(1).join(" ");
+      prompt = args[1];
+      if (args.length > 2) modelName = args[2];
     } else {
-      prompt = args.join(" ");
+      prompt = args[0];
+      if (args.length > 1) modelName = args[1];
     }
   }
 
@@ -355,7 +612,7 @@ async function main() {
   console.log();
 
   try {
-    await generateWebsiteInDaytona(sandboxId, prompt);
+    await generateWebsiteInDaytona(sandboxId, prompt, modelName);
   } catch (error) {
     console.error("Failed to generate website:", error);
     process.exit(1);

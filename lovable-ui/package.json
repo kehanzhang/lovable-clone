@@ -11,8 +11,11 @@
   "dependencies": {
     "@anthropic-ai/claude-code": "^1.0.39",
     "@daytonaio/sdk": "^0.21.5",
+    "@google/genai": "^2.8.0",
+    "antigravity-awesome-skills": "^12.3.0",
     "dotenv": "^17.0.1",
     "next": "14.2.3",
+    "openai": "^6.42.0",
     "react": "^18",
     "react-dom": "^18"
   },

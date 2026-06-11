@@ -4,7 +4,7 @@ import path from "path";
 
 export async function POST(req: NextRequest) {
   try {
-    const { prompt } = await req.json();
+    const { prompt, model = "claude" } = await req.json();
     
     if (!prompt) {
       return new Response(
@@ -13,14 +13,14 @@ export async function POST(req: NextRequest) {
       );
     }
     
-    if (!process.env.DAYTONA_API_KEY || !process.env.ANTHROPIC_API_KEY) {
+    if (!process.env.DAYTONA_API_KEY) {
       return new Response(
-        JSON.stringify({ error: "Missing API keys" }),
+        JSON.stringify({ error: "Missing DAYTONA_API_KEY" }),
         { status: 500, headers: { "Content-Type": "application/json" } }
       );
     }
     
-    console.log("[API] Starting Daytona generation for prompt:", prompt);
+    console.log(`[API] Starting Daytona generation for prompt: ${prompt} using model: ${model}`);
     
     // Create a streaming response
     const encoder = new TextEncoder();
@@ -32,11 +32,13 @@ export async function POST(req: NextRequest) {
       try {
         // Use the generate-in-daytona.ts script
         const scriptPath = path.join(process.cwd(), "scripts", "generate-in-daytona.ts");
-        const child = spawn("npx", ["tsx", scriptPath, prompt], {
+        const child = spawn("npx", ["tsx", scriptPath, prompt, model], {
           env: {
             ...process.env,
             DAYTONA_API_KEY: process.env.DAYTONA_API_KEY,
             ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY,
+            GEMINI_API_KEY: process.env.GEMINI_API_KEY,
+            OPENROUTER_API_KEY: process.env.OPENROUTER_API_KEY,
           },
         });
         

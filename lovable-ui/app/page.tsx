@@ -4,15 +4,18 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Navbar from "@/components/Navbar";
 
+export type AIModel = "claude" | "gemini" | "openrouter";
+
 export default function Home() {
   const router = useRouter();
   const [prompt, setPrompt] = useState("");
+  const [selectedModel, setSelectedModel] = useState<AIModel>("claude");
 
   const handleGenerate = () => {
     if (!prompt.trim()) return;
 
-    // Navigate to generate page with prompt
-    router.push(`/generate?prompt=${encodeURIComponent(prompt)}`);
+    // Navigate to generate page with prompt and selected model
+    router.push(`/generate?prompt=${encodeURIComponent(prompt)}&model=${selectedModel}`);
   };
 
   return (
@@ -39,8 +42,42 @@ export default function Home() {
 
           <p className="text-xl sm:text-xl text-gray-300 mb-12 max-w-2xl mx-auto">
             Turn your ideas into production-ready code in minutes. Powered by
-            Claude's advanced AI capabilities.
+            advanced AI capabilities.
           </p>
+
+          {/* Model Selection */}
+          <div className="flex justify-center gap-4 mb-8">
+            <button
+              onClick={() => setSelectedModel("claude")}
+              className={`px-4 py-2 rounded-lg border transition-colors ${
+                selectedModel === "claude"
+                  ? "bg-purple-600/20 border-purple-500 text-purple-300"
+                  : "bg-gray-900 border-gray-700 text-gray-400 hover:border-gray-500"
+              }`}
+            >
+              Claude
+            </button>
+            <button
+              onClick={() => setSelectedModel("gemini")}
+              className={`px-4 py-2 rounded-lg border transition-colors ${
+                selectedModel === "gemini"
+                  ? "bg-blue-600/20 border-blue-500 text-blue-300"
+                  : "bg-gray-900 border-gray-700 text-gray-400 hover:border-gray-500"
+              }`}
+            >
+              Gemini
+            </button>
+            <button
+              onClick={() => setSelectedModel("openrouter")}
+              className={`px-4 py-2 rounded-lg border transition-colors ${
+                selectedModel === "openrouter"
+                  ? "bg-green-600/20 border-green-500 text-green-300"
+                  : "bg-gray-900 border-gray-700 text-gray-400 hover:border-gray-500"
+              }`}
+            >
+              OpenRouter
+            </button>
+          </div>
 
           {/* Input Section */}
           <div className="relative max-w-2xl mx-auto">
